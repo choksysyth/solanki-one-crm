@@ -68,7 +68,7 @@
   async function loadUnits() {
     var { data, error } = await sb.from('units').select('*').order('unit_no', { ascending: true });
     if (error) {
-      unitsBody.innerHTML = '<tr><td colspan="8" style="padding:20px;color:#B3261E;">Could not load units: ' + error.message + '</td></tr>';
+      unitsBody.innerHTML = '<tr><td colspan="9" style="padding:20px;color:#B3261E;">Could not load units: ' + error.message + '</td></tr>';
       return;
     }
     allUnits = data || [];
@@ -82,6 +82,7 @@
         '<td>' + u.floor + '</td>' +
         '<td>' + (u.type || '') + '</td>' +
         '<td>' + fmtAED(u.area_sqft) + '</td>' +
+        '<td><input type="number" class="parking-input" value="' + (u.parking != null ? u.parking : 0) + '" step="1" min="0"></td>' +
         '<td><input type="number" class="price-input" value="' + u.price + '" step="1"></td>' +
         '<td><select class="status-select">' +
           ['Available', 'Reserved', 'Sold'].map(function (s) {
@@ -94,7 +95,7 @@
     }).join('');
 
     if (units.length === 0) {
-      unitsBody.innerHTML = '<tr><td colspan="8" style="text-align:center;color:#6B7280;padding:28px;">No units match your search.</td></tr>';
+      unitsBody.innerHTML = '<tr><td colspan="9" style="text-align:center;color:#6B7280;padding:28px;">No units match your search.</td></tr>';
     }
 
     Array.prototype.forEach.call(unitsBody.querySelectorAll('tr[data-unit]'), function (tr) {
@@ -104,10 +105,11 @@
       saveBtn.addEventListener('click', async function () {
         var price = Number(tr.querySelector('.price-input').value);
         var status = tr.querySelector('.status-select').value;
+        var parking = Number(tr.querySelector('.parking-input').value);
         saveBtn.disabled = true;
         statusEl.className = 'row-status';
         statusEl.textContent = 'Saving…';
-        var { error } = await sb.from('units').update({ price: price, status: status }).eq('unit_no', unitNo);
+        var { error } = await sb.from('units').update({ price: price, status: status, parking: parking }).eq('unit_no', unitNo);
         saveBtn.disabled = false;
         if (error) {
           statusEl.className = 'row-status err';
@@ -116,7 +118,7 @@
           statusEl.className = 'row-status ok';
           statusEl.textContent = 'Saved ✓';
           var u = allUnits.find(function (x) { return x.unit_no === unitNo; });
-          if (u) { u.price = price; u.status = status; }
+          if (u) { u.price = price; u.status = status; u.parking = parking; }
           setTimeout(function () { statusEl.textContent = ''; }, 3000);
         }
       });

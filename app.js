@@ -2,8 +2,10 @@
 // 1) Passcode gate (casual-access deterrence only, not real security)
 // 2) Live units table from Supabase (anon, read-only — RLS enforces that server-side)
 // 3) Realtime subscription so a status change made in admin.html appears here without a reload
-// 4) Sales offer PDF: fetch the matching pre-generated blank-fields PDF, stamp today's date +
-//    client/agent name client-side with pdf-lib, then download.
+// 4) Sales offer: the ENTIRE offer (price, fees, payment schedule) is computed live from
+//    whatever is currently in the database via offer-template.js (the original offer
+//    HTML/CSS template, filled with live data), then handed to the browser's own
+//    print-to-PDF so the output is pixel-identical to the office's original format.
 
 (function () {
   'use strict';
@@ -129,6 +131,7 @@
           '<td>' + u.floor + '</td>' +
           '<td>' + (u.type || '') + '</td>' +
           '<td>' + Number(u.area_sqft).toLocaleString('en-US') + '</td>' +
+          '<td style="text-align:center;">' + (u.parking != null ? u.parking : '') + '</td>' +
           '<td>' + fmtAED(u.price) + '</td>' +
           '<td><span class="status-pill status-' + u.status + '">' + u.status + '</span></td>' +
           '<td><button class="btn-gen" data-unit="' + u.unit_no + '" ' + disabled + '>Generate Offer</button></td>' +
@@ -136,7 +139,7 @@
       }).join('');
 
       if (units.length === 0) {
-        unitsBody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:#6B7280;padding:28px;">No units match your filters.</td></tr>';
+        unitsBody.innerHTML = '<tr><td colspan="8" style="text-align:center;color:#6B7280;padding:28px;">No units match your filters.</td></tr>';
       }
 
       Array.prototype.forEach.call(unitsBody.querySelectorAll('.btn-gen'), function (btn) {
@@ -186,19 +189,19 @@
     var modalSub = document.getElementById('modalSub');
     var warnBanner = document.getElementById('warnBanner');
     var genError = document.getElementById('genError');
-    var planStandardBtn = document.getElementById('planStandardBtn');
     var planWPBtn = document.getElementById('planWPBtn');
+    var planPPBtn = document.getElementById('planPPBtn');
     var clientNameInput = document.getElementById('clientName');
     var agentNameInput = document.getElementById('agentName');
     var cancelBtn = document.getElementById('cancelBtn');
     var confirmBtn = document.getElementById('confirmBtn');
 
     var currentUnit = null;
-    var currentPlan = 'Standard';
+    var currentPlan = 'WP5545';
 
     function openOfferModal(unit) {
       currentUnit = unit;
-      currentPlan = 'Standard';
+      currentPlan = 'WP5545';
       setPlanButtons();
       modalTitle.textContent = 'Generate Sales Offer — Unit ' + unit.unit_no;
       modalSub.textContent = unit.type + ' · Floor ' + unit.floor + ' · ' + Number(unit.area_sqft).toLocaleString('en-US') + ' sqft · ' + fmtAED(unit.price);
@@ -217,12 +220,12 @@
     }
 
     function setPlanButtons() {
-      planStandardBtn.classList.toggle('active', currentPlan === 'Standard');
-      planWPBtn.classList.toggle('active', currentPlan === 'WP');
+      planWPBtn.classList.toggle('active', currentPlan === 'WP5545');
+      planPPBtn.classList.toggle('active', currentPlan === 'PP6040');
     }
 
-    planStandardBtn.addEventListener('click', function () { currentPlan = 'Standard'; setPlanButtons(); });
-    planWPBtn.addEventListener('click', function () { currentPlan = 'WP'; setPlanButtons(); });
+    planWPBtn.addEventListener('click', function () { currentPlan = 'WP5545'; setPlanButtons(); });
+    planPPBtn.addEventListener('click', function () { currentPlan = 'PP6040'; setPlanButtons(); });
     cancelBtn.addEventListener('click', closeModal);
     overlay.addEventListener('click', function (e) { if (e.target === overlay) closeModal(); });
 
@@ -233,33 +236,70 @@
       return dd + '/' + months[d.getMonth()] + '/' + d.getFullYear();
     }
 
-    // The entire PDF — payment schedule, price, everything — is built right here from
-    // whatever is currently in the database (currentUnit, loaded live from Supabase).
-    // There is no pre-made file to go stale: see offer-pdf.js for the renderer.
-    confirmBtn.addEventListener('click', async function () {
+    // The entire offer — payment schedule, price, everything — is built right here from
+    // whatever is currently in the database (currentUnit, loaded live from Supabase),
+    // using the office's own original HTML/CSS template (offer-template.js). The
+    // filled page is rendered into a hidden iframe and handed to the browser's native
+    // print-to-PDF, so the output is pixel-identical to the original format (same
+    // fonts, same table widths, same single-page layout) — the agent just chooses
+    // "Save as PDF" in the print dialog that appears.
+    function unitForTemplate(u) {
+      return {
+        unitNo: u.unit_no,
+        type: u.type,
+        areaSqft: Number(u.area_sqft),
+        areaSqm: Number(u.area_sqm),
+        price: Number(u.price),
+      };
+    }
+
+    confirmBtn.addEventListener('click', function () {
       if (!currentUnit) return;
       genError.style.display = 'none';
       confirmBtn.disabled = true;
-      confirmBtn.textContent = 'Generating…';
+      confirmBtn.textContent = 'Preparing…';
       try {
         var dateText = todayStamp();
-        var stamped = await window.buildOfferPdf(window.PDFLib, {
-          unit: currentUnit,
-          plan: currentPlan,
+        var html = window.OfferTemplate.buildStandaloneOfferHTML(unitForTemplate(currentUnit), currentPlan, {
           clientName: clientNameInput.value.trim(),
           agentName: agentNameInput.value.trim(),
           dateText: dateText,
         });
 
-        var blob = new Blob([stamped], { type: 'application/pdf' });
-        var url = URL.createObjectURL(blob);
-        var a = document.createElement('a');
-        a.href = url;
-        a.download = 'Solanki-One-Unit-' + currentUnit.unit_no + '-' + currentPlan + '-Offer.pdf';
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+        var iframe = document.createElement('iframe');
+        iframe.style.position = 'fixed';
+        iframe.style.right = '0';
+        iframe.style.bottom = '0';
+        iframe.style.width = '0';
+        iframe.style.height = '0';
+        iframe.style.border = '0';
+        document.body.appendChild(iframe);
+
+        var removed = false;
+        var cleanup = function () {
+          if (removed) return;
+          removed = true;
+          if (iframe.parentNode) document.body.removeChild(iframe);
+        };
+        // Don't remove the iframe while the print dialog may still be open — wait for
+        // the browser's own afterprint signal, with a generous fallback timeout for
+        // browsers that don't fire it reliably inside an iframe.
+        setTimeout(cleanup, 60000);
+
+        iframe.onload = function () {
+          try {
+            if (iframe.contentWindow.addEventListener) {
+              iframe.contentWindow.addEventListener('afterprint', cleanup);
+            }
+            iframe.contentWindow.focus();
+            iframe.contentWindow.print();
+          } catch (e) {
+            genError.style.display = 'block';
+            genError.textContent = 'Could not open the print dialog: ' + e.message;
+            cleanup();
+          }
+        };
+        iframe.srcdoc = html;
 
         closeModal();
       } catch (err) {
@@ -267,7 +307,7 @@
         genError.textContent = 'Could not generate the offer: ' + err.message;
       } finally {
         confirmBtn.disabled = false;
-        confirmBtn.textContent = 'Generate & Download PDF';
+        confirmBtn.textContent = 'Generate Offer (Print)';
       }
     });
   }

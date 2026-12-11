@@ -126,6 +126,7 @@
         <th data-key="floor">Floor</th>
         <th data-key="type">Type</th>
         <th data-key="area_sqft">Area (SqFt)</th>
+        <th data-key="parking">Parking</th>
         <th data-key="price">Price (AED)</th>
         <th data-key="status">Status</th>
         <th></th>
@@ -147,8 +148,8 @@
     <div class="field">
       <label>Plan</label>
       <div class="plan-toggle">
-        <button type="button" id="planStandardBtn" class="active">Standard (5-Year)</button>
-        <button type="button" id="planWPBtn">WP (55/45)</button>
+        <button type="button" id="planWPBtn" class="active">WP (55/45)</button>
+        <button type="button" id="planPPBtn">60/40 PHPP</button>
       </div>
     </div>
     <div class="field">
@@ -160,9 +161,12 @@
       <input type="text" id="agentName" placeholder="Your name">
     </div>
 
+    <div class="field" style="margin-bottom:0;">
+      <p style="font-size:11.5px;color:var(--text-mute);margin:0 0 4px;">Opens your browser's print dialog — choose "Save as PDF" as the destination.</p>
+    </div>
     <div class="modal-actions">
       <button class="btn-cancel" id="cancelBtn">Cancel</button>
-      <button class="btn-confirm" id="confirmBtn">Generate &amp; Download PDF</button>
+      <button class="btn-confirm" id="confirmBtn">Generate Offer (Print)</button>
     </div>
   </div>
 </div>
@@ -170,8 +174,7 @@
 
 <script src="config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
-<script src="offer-pdf.js"></script>
+<script src="offer-template.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
