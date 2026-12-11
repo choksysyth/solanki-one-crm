@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Solanki One — Agent Portal</title>
+<style>
+  :root {
+    --navy: #1F2A44; --navy-light: #2E3B5C; --gold: #B08D57; --bg: #F5F6F8; --card: #FFFFFF;
+    --border: #E2E5EA; --text: #1C2333; --text-mute: #6B7280;
+    --available-bg: #E6F4EA; --available-text: #1E7B34;
+    --reserved-bg: #FFF4E0; --reserved-text: #9A6400;
+    --sold-bg: #FBE8E8; --sold-text: #B3261E;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; background: var(--bg); color: var(--text); }
+  header { background: var(--navy); color: #fff; padding: 18px 28px; display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 20; box-shadow: 0 2px 8px rgba(0,0,0,0.15); }
+  header h1 { font-size: 18px; margin: 0; font-weight: 600; }
+  header .subtitle { font-size: 12px; color: #C9CEDA; margin-top: 2px; }
+  header a.admin-link { color: #C9CEDA; font-size: 12.5px; text-decoration: none; }
+  header a.admin-link:hover { color: #fff; }
+  main { max-width: 1180px; margin: 0 auto; padding: 24px 20px 60px; }
+  .toolbar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-bottom: 16px; }
+  .toolbar input[type="text"], .toolbar select { padding: 9px 12px; border: 1px solid var(--border); border-radius: 8px; font-size: 13.5px; background: var(--card); color: var(--text); }
+  .toolbar input[type="text"] { flex: 1; min-width: 200px; }
+  .stat-row { display: flex; gap: 10px; margin-bottom: 18px; flex-wrap: wrap; }
+  .stat-tile { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 12px 16px; min-width: 120px; }
+  .stat-tile .num { font-size: 20px; font-weight: 700; }
+  .stat-tile .lbl { font-size: 11.5px; color: var(--text-mute); text-transform: uppercase; letter-spacing: 0.4px; }
+  table.units { width: 100%; border-collapse: collapse; background: var(--card); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; font-size: 13px; }
+  table.units thead th { background: #F0F1F5; text-align: left; padding: 10px 12px; font-weight: 600; font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.3px; color: var(--text-mute); border-bottom: 1px solid var(--border); cursor: pointer; white-space: nowrap; }
+  table.units tbody td { padding: 9px 12px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+  table.units tbody tr:hover { background: #FAFBFC; }
+  table.units tbody tr:last-child td { border-bottom: none; }
+  .status-pill { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 600; }
+  .status-Available { background: var(--available-bg); color: var(--available-text); }
+  .status-Reserved { background: var(--reserved-bg); color: var(--reserved-text); }
+  .status-Sold { background: var(--sold-bg); color: var(--sold-text); }
+  .btn-gen { background: var(--navy); color: #fff; border: none; padding: 7px 14px; border-radius: 7px; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+  .btn-gen:hover { background: var(--navy-light); }
+  .btn-gen:disabled { opacity: 0.5; cursor: default; }
+
+  .overlay { display: none; position: fixed; inset: 0; background: rgba(20,24,38,0.55); z-index: 50; align-items: center; justify-content: center; }
+  .overlay.open { display: flex; }
+  .modal { background: #fff; border-radius: 14px; width: 420px; max-width: 92vw; padding: 26px 26px 22px; box-shadow: 0 20px 60px rgba(0,0,0,0.3); }
+  .modal h2 { margin: 0 0 4px; font-size: 17px; }
+  .modal .unit-sub { color: var(--text-mute); font-size: 13px; margin-bottom: 18px; }
+  .field { margin-bottom: 14px; }
+  .field label { display: block; font-size: 12px; font-weight: 600; color: var(--text-mute); margin-bottom: 5px; text-transform: uppercase; letter-spacing: 0.3px; }
+  .field input { width: 100%; padding: 9px 10px; border: 1px solid var(--border); border-radius: 7px; font-size: 14px; }
+  .plan-toggle { display: flex; gap: 8px; }
+  .plan-toggle button { flex: 1; padding: 9px 0; border: 1px solid var(--border); background: #fff; border-radius: 7px; cursor: pointer; font-size: 13px; font-weight: 600; color: var(--text-mute); }
+  .plan-toggle button.active { background: var(--navy); border-color: var(--navy); color: #fff; }
+  .modal-actions { display: flex; gap: 10px; margin-top: 20px; }
+  .modal-actions button { flex: 1; padding: 11px 0; border-radius: 8px; border: none; font-size: 14px; font-weight: 600; cursor: pointer; }
+  .modal-actions button:disabled { opacity: 0.6; cursor: default; }
+  .btn-cancel { background: #F0F1F5; color: var(--text); }
+  .btn-confirm { background: var(--gold); color: #fff; }
+  .btn-confirm:hover { background: #9c7847; }
+  .warn-banner, .gen-error, .load-error { background: var(--reserved-bg); color: var(--reserved-text); font-size: 12.5px; padding: 8px 10px; border-radius: 7px; margin-bottom: 14px; display: none; }
+  .gen-error, .load-error { background: var(--sold-bg); color: var(--sold-text); }
+  footer { text-align: center; color: var(--text-mute); font-size: 11.5px; padding: 20px; }
+
+  #gate { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 20px; }
+  .gate-card { background: #fff; border-radius: 14px; width: 380px; max-width: 100%; padding: 32px 28px; box-shadow: 0 20px 60px rgba(0,0,0,0.15); text-align: center; }
+  .gate-card h1 { font-size: 18px; margin: 0 0 6px; color: var(--navy); }
+  .gate-card p { font-size: 13px; color: var(--text-mute); margin: 0 0 20px; }
+  .gate-card input { width: 100%; padding: 11px 12px; border: 1px solid var(--border); border-radius: 8px; font-size: 15px; text-align: center; margin-bottom: 12px; }
+  .gate-card button { width: 100%; padding: 11px 0; border-radius: 8px; border: none; background: var(--navy); color: #fff; font-size: 14px; font-weight: 600; cursor: pointer; }
+  .gate-card button:hover { background: var(--navy-light); }
+  .gate-error { color: var(--sold-text); font-size: 12.5px; margin-top: 10px; display: none; }
+</style>
+</head>
+<body>
+
+<noscript>
+  <div style="max-width:520px;margin:60px auto;padding:24px 28px;border:2px solid #b8860b;border-radius:10px;background:#fff8e6;font-family:Arial,Helvetica,sans-serif;color:#333;text-align:center;">
+    <div style="font-size:38px;margin-bottom:10px;">&#9888;&#65039;</div>
+    <h2 style="margin:0 0 12px;color:#8a5a00;">JavaScript is required</h2>
+    <p style="margin:0;line-height:1.5;">This portal needs JavaScript enabled to load live availability and generate offer PDFs. Please open it in a normal browser tab (Safari, Chrome) rather than an in-app preview.</p>
+  </div>
+</noscript>
+
+<div id="gate">
+  <div class="gate-card">
+    <h1>Solanki One — Agent Portal</h1>
+    <p>Enter the office passcode to continue.</p>
+    <form id="gateForm">
+      <input type="password" id="gatePasscode" placeholder="Passcode" autocomplete="off" autofocus>
+      <button type="submit">Unlock</button>
+      <div class="gate-error" id="gateError">Incorrect passcode — try again.</div>
+    </form>
+  </div>
+</div>
+
+<div id="app" style="display:none;">
+<header>
+  <div>
+    <h1>Solanki One — Sales Offer Portal</h1>
+    <div class="subtitle">Live availability &middot; tap a unit to generate a personalized sales offer PDF</div>
+  </div>
+  <a class="admin-link" href="admin.html">Office login →</a>
+</header>
+
+<main>
+  <div class="load-error" id="loadError"></div>
+  <div class="stat-row" id="statRow"></div>
+
+  <div class="toolbar">
+    <input type="text" id="searchBox" placeholder="Search unit no, floor, or type…">
+    <select id="statusFilter">
+      <option value="">All statuses</option>
+      <option value="Available">Available</option>
+      <option value="Reserved">Reserved</option>
+      <option value="Sold">Sold</option>
+    </select>
+    <select id="floorFilter">
+      <option value="">All floors</option>
+    </select>
+  </div>
+
+  <table class="units">
+    <thead>
+      <tr>
+        <th data-key="unit_no">Unit No</th>
+        <th data-key="floor">Floor</th>
+        <th data-key="type">Type</th>
+        <th data-key="area_sqft">Area (SqFt)</th>
+        <th data-key="price">Price (AED)</th>
+        <th data-key="status">Status</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody id="unitsBody"></tbody>
+  </table>
+
+  <footer>Live data from the office's availability system. Report any discrepancy to the office.</footer>
+</main>
+
+<div class="overlay" id="overlay">
+  <div class="modal">
+    <h2 id="modalTitle">Generate Sales Offer</h2>
+    <div class="unit-sub" id="modalSub"></div>
+    <div class="warn-banner" id="warnBanner"></div>
+    <div class="gen-error" id="genError"></div>
+
+    <div class="field">
+      <label>Plan</label>
+      <div class="plan-toggle">
+        <button type="button" id="planStandardBtn" class="active">Standard (5-Year)</button>
+        <button type="button" id="planWPBtn">WP (55/45)</button>
+      </div>
+    </div>
+    <div class="field">
+      <label>Client Name (optional)</label>
+      <input type="text" id="clientName" placeholder="Leave blank if not yet known">
+    </div>
+    <div class="field">
+      <label>Agent Name (optional)</label>
+      <input type="text" id="agentName" placeholder="Your name">
+    </div>
+
+    <div class="modal-actions">
+      <button class="btn-cancel" id="cancelBtn">Cancel</button>
+      <button class="btn-confirm" id="confirmBtn">Generate &amp; Download PDF</button>
+    </div>
+  </div>
+</div>
+</div>
+
+<script src="config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+<script src="offer-pdf.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Solanki One — Office Admin</title>
+<style>
+  :root {
+    --navy: #1F2A44; --navy-light: #2E3B5C; --gold: #B08D57; --bg: #F5F6F8; --card: #FFFFFF;
+    --border: #E2E5EA; --text: #1C2333; --text-mute: #6B7280;
+    --available-bg: #E6F4EA; --available-text: #1E7B34;
+    --reserved-bg: #FFF4E0; --reserved-text: #9A6400;
+    --sold-bg: #FBE8E8; --sold-text: #B3261E;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; background: var(--bg); color: var(--text); }
+  header { background: var(--navy); color: #fff; padding: 18px 28px; display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 20; box-shadow: 0 2px 8px rgba(0,0,0,0.15); }
+  header h1 { font-size: 18px; margin: 0; font-weight: 600; }
+  header .subtitle { font-size: 12px; color: #C9CEDA; margin-top: 2px; }
+  header .who { display: flex; align-items: center; gap: 14px; font-size: 12.5px; color: #C9CEDA; }
+  header button.signout { background: transparent; border: 1px solid #4A5578; color: #fff; padding: 6px 12px; border-radius: 7px; cursor: pointer; font-size: 12.5px; }
+  header button.signout:hover { background: #2E3B5C; }
+  main { max-width: 1100px; margin: 0 auto; padding: 24px 20px 60px; }
+  .banner { background: #FFF4E0; color: #9A6400; font-size: 12.5px; padding: 10px 14px; border-radius: 8px; margin-bottom: 18px; }
+  .toolbar { display: flex; gap: 12px; margin-bottom: 16px; }
+  .toolbar input[type="text"] { flex: 1; padding: 9px 12px; border: 1px solid var(--border); border-radius: 8px; font-size: 13.5px; }
+  table.units { width: 100%; border-collapse: collapse; background: var(--card); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; font-size: 13px; }
+  table.units thead th { background: #F0F1F5; text-align: left; padding: 10px 12px; font-weight: 600; font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.3px; color: var(--text-mute); border-bottom: 1px solid var(--border); white-space: nowrap; }
+  table.units tbody td { padding: 8px 12px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+  table.units tbody tr:last-child td { border-bottom: none; }
+  table.units select, table.units input[type="number"] { padding: 6px 8px; border: 1px solid var(--border); border-radius: 6px; font-size: 13px; }
+  table.units input[type="number"] { width: 110px; }
+  .row-status { font-size: 11px; color: var(--text-mute); min-width: 70px; display: inline-block; }
+  .row-status.ok { color: #1E7B34; }
+  .row-status.err { color: #B3261E; }
+  .btn-save { background: var(--navy); color: #fff; border: none; padding: 6px 12px; border-radius: 6px; font-size: 12px; font-weight: 600; cursor: pointer; }
+  .btn-save:hover { background: var(--navy-light); }
+  .btn-save:disabled { opacity: 0.5; cursor: default; }
+
+  #gate { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 20px; }
+  .gate-card { background: #fff; border-radius: 14px; width: 380px; max-width: 100%; padding: 32px 28px; box-shadow: 0 20px 60px rgba(0,0,0,0.15); }
+  .gate-card h1 { font-size: 18px; margin: 0 0 6px; color: var(--navy); text-align: center; }
+  .gate-card p { font-size: 13px; color: var(--text-mute); margin: 0 0 20px; text-align: center; }
+  .gate-card label { display: block; font-size: 12px; font-weight: 600; color: var(--text-mute); margin-bottom: 5px; text-transform: uppercase; }
+  .gate-card .field { margin-bottom: 14px; }
+  .gate-card input { width: 100%; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; font-size: 14px; }
+  .gate-card button { width: 100%; padding: 11px 0; border-radius: 8px; border: none; background: var(--navy); color: #fff; font-size: 14px; font-weight: 600; cursor: pointer; margin-top: 6px; }
+  .gate-card button:hover { background: var(--navy-light); }
+  .gate-card button:disabled { opacity: 0.6; cursor: default; }
+  .gate-error { color: var(--sold-text); font-size: 12.5px; margin-top: 10px; text-align: center; display: none; }
+  .back-link { display: block; text-align: center; margin-top: 16px; font-size: 12.5px; color: var(--text-mute); text-decoration: none; }
+</style>
+</head>
+<body>
+
+<div id="gate">
+  <div class="gate-card">
+    <h1>Solanki One — Office Login</h1>
+    <p>Sign in to update live unit availability and pricing.</p>
+    <form id="loginForm">
+      <div class="field">
+        <label>Email</label>
+        <input type="email" id="loginEmail" autocomplete="username" required>
+      </div>
+      <div class="field">
+        <label>Password</label>
+        <input type="password" id="loginPassword" autocomplete="current-password" required>
+      </div>
+      <button type="submit" id="loginBtn">Sign in</button>
+      <div class="gate-error" id="loginError"></div>
+    </form>
+    <a class="back-link" href="index.html">← Back to agent portal</a>
+  </div>
+</div>
+
+<div id="app" style="display:none;">
+<header>
+  <div>
+    <h1>Solanki One — Admin</h1>
+    <div class="subtitle">Update live availability status and pricing</div>
+  </div>
+  <div class="who">
+    <span id="whoEmail"></span>
+    <button class="signout" id="signOutBtn">Sign out</button>
+  </div>
+</header>
+
+<main>
+  <div class="banner">Changes save instantly and appear live on the agent portal — double-check before saving.</div>
+  <div class="toolbar">
+    <input type="text" id="searchBox" placeholder="Search unit no, floor, or type…">
+  </div>
+  <table class="units">
+    <thead>
+      <tr>
+        <th>Unit No</th>
+        <th>Floor</th>
+        <th>Type</th>
+        <th>Area (SqFt)</th>
+        <th>Price (AED)</th>
+        <th>Status</th>
+        <th></th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody id="unitsBody"></tbody>
+  </table>
+</main>
+</div>
+
+<script src="config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<script src="admin.js"></script>
+</body>
+</html>
