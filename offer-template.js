@@ -184,7 +184,7 @@ function mapY(y, cuts) {
 
 function n2(v) { return (Math.round(v * 100) / 100).toString(); }
 
-function rectsSVG(cuts) {
+function rectsOps(cuts) {
   const parts = [];
   for (const r of SHEET.rects) {
     let x0 = r[0], t = r[1], x1 = r[2], b = r[3];
@@ -202,82 +202,92 @@ function rectsSVG(cuts) {
       nt = mapY(t, cuts); nb = mapY(b, cuts);
       if (nb - nt < 0.02) continue;
     }
-    parts.push('<rect x="' + n2(x0) + '" y="' + n2(nt) + '" width="' + n2(w) + '" height="' + n2(nb - nt) + '" fill="' + SHEET.pal[r[4]] + '"/>');
+    parts.push({ x: x0, y: nt, w: w, h: nb - nt, fill: SHEET.pal[r[4]] });
   }
-  return parts.join('');
+  return parts;
+}
+
+function rectsSVG(ops) {
+  return ops.map(function (r) {
+    return '<rect x="' + n2(r.x) + '" y="' + n2(r.y) + '" width="' + n2(r.w) + '" height="' + n2(r.h) + '" fill="' + r.fill + '"/>';
+  }).join('');
 }
 
 const TXT_COLOR = { k: '#000000', r: '#ff0000', b: '#0070c0' };
 
-function textSVG(str, x, y, bold, color, anchor, size, clip, tlen) {
-  if (str === '' || str === null || str === undefined) return '';
-  return '<text x="' + n2(x) + '" y="' + n2(y) + '"' +
-    (bold ? ' class="b"' : ' class="n"') +
-    (size && Math.abs(size - FONT_PT) > 0.01 ? ' font-size="' + size + '"' : '') +
-    (color && color !== 'k' ? ' fill="' + TXT_COLOR[color] + '"' : '') +
-    (anchor && anchor !== 'start' ? ' text-anchor="' + anchor + '"' : '') +
-    (clip ? ' clip-path="url(#' + clip + ')"' : '') +
-    (tlen ? ' textLength="' + n2(tlen) + '" lengthAdjust="spacing"' : '') +
-    ' xml:space="preserve">' + escXml(str) + '</text>';
+// One text primitive (shared by the SVG and the direct-PDF renderers).
+function textOp(str, x, y, bold, color, anchor, size, clip, tlen) {
+  if (str === '' || str === null || str === undefined) return null;
+  return { s: String(str), x: x, y: y, bold: !!bold, color: color || 'k', anchor: anchor || 'start',
+           size: size && Math.abs(size - FONT_PT) > 0.01 ? size : FONT_PT, clip: clip || null, tlen: tlen || 0 };
+}
+
+function textSVG(o) {
+  if (!o) return '';
+  return '<text x="' + n2(o.x) + '" y="' + n2(o.y) + '"' +
+    (o.bold ? ' class="b"' : ' class="n"') +
+    (Math.abs(o.size - FONT_PT) > 0.01 ? ' font-size="' + o.size + '"' : '') +
+    (o.color !== 'k' ? ' fill="' + TXT_COLOR[o.color] + '"' : '') +
+    (o.anchor !== 'start' ? ' text-anchor="' + o.anchor + '"' : '') +
+    (o.clip ? ' clip-path="url(#' + o.clip + ')"' : '') +
+    (o.tlen ? ' textLength="' + n2(o.tlen) + '" lengthAdjust="spacing"' : '') +
+    ' xml:space="preserve">' + escXml(o.s) + '</text>';
 }
 
 function typeLabelText(type) { return typeLabel(type); }
 
-function buildOfferBodyHTML(unit, plan, meta) {
+function buildOps(unit, plan, meta) {
   meta = meta || {};
   const offer = computeOffer(unit, plan);
   const date = meta.dateText || '';
   const hasRight = offer.rightRows.length > 0;
   const totalRows = 1 + offer.leftRows.length;            // rows used in the schedule grid
   const cuts = cutsFor(plan, totalRows);
-  const out = [];
+  const texts = [];
+  const push = function (o) { if (o) texts.push(o); };
 
   // 1. fills + borders (exact rectangles from the original sheet)
-  out.push(rectsSVG(cuts));
-
-  // 2. logo (two slices, exactly as placed in the original)
-  out.push('<image x="25.44" y="14.4" width="214.08" height="24.6" preserveAspectRatio="none" href="' + LOGO_TOP + '"/>');
-  out.push('<image x="25.44" y="38.88" width="214.08" height="24.48" preserveAspectRatio="none" href="' + LOGO_BOTTOM + '"/>');
+  const rects = rectsOps(cuts);
 
   // 3. static text
   for (const t of SHEET.texts) {
     if (t[6] && !hasRight) continue;                       // right-hand schedule header only when used
     if (plan !== 'PP6040' && t[0] === 'Sales Offer Form -  Monthly Payment Plan') {
       // plain "Sales Offer Form" title, centred in the same title cell
-      out.push(textSVG('Sales Offer Form', 306, t[2], true, t[4], 'middle', t[5]));
+      push(textOp('Sales Offer Form', 306, t[2], true, t[4], 'middle', t[5]));
       continue;
     }
-    out.push(textSVG(t[0], t[1], mapY(t[2], cuts), t[3] === 1, t[4], 'start', t[5], null, t[7]));
+    push(textOp(t[0], t[1], mapY(t[2], cuts), t[3] === 1, t[4], 'start', t[5], null, t[7]));
   }
 
   // 4. live values -------------------------------------------------------
   // header date
-  out.push(textSVG(date, 492.6, 70.56, true, 'k', 'middle'));
+  push(textOp(date, 492.6, 70.56, true, 'k', 'middle'));
   // client / agent (written into the empty cell to the right of each label)
   const nameClip = 'nameclip';
-  if (meta.clientName) out.push(textSVG(meta.clientName, 145, 83.52, true, 'k', 'start', 0, nameClip));
-  if (meta.agentName) out.push(textSVG(meta.agentName, 145, 100.56, true, 'k', 'start', 0, nameClip));
+  if (meta.clientName) push(textOp(meta.clientName, 145, 83.52, true, 'k', 'start', 0, nameClip));
+  if (meta.agentName) push(textOp(meta.agentName, 145, 100.56, true, 'k', 'start', 0, nameClip));
   // unit table
-  out.push(textSVG(String(unit.unitNo), 66.59, 160.68, false, 'k', 'middle'));
-  out.push(textSVG(typeLabelText(unit.type), 112.66, 160.32, false, 'k', 'middle'));
-  out.push(textSVG(fmt2(unit.areaSqft), 178.6, 160.32, false, 'k', 'end'));
-  out.push(textSVG(fmt2(unit.areaSqm), 245.67, 160.32, false, 'k', 'end'));
-  out.push(textSVG(fmt2(offer.price), 297.52, 160.32, false, 'k', 'end'));
-  out.push(textSVG(fmt2(offer.titleDeedFee), 355.87, 160.32, false, 'k', 'end'));
-  out.push(textSVG(fmt2(offer.oqood), 406.11, 160.32, false, 'k', 'end'));
-  out.push(textSVG(fmt2(offer.totalPrice), 458.22, 160.32, false, 'k', 'end'));
+  push(textOp(String(unit.unitNo), 66.59, 160.68, false, 'k', 'middle'));
+  push(textOp(typeLabelText(unit.type), 112.66, 160.32, false, 'k', 'middle'));
+  push(textOp(fmt2(unit.areaSqft), 178.6, 160.32, false, 'k', 'end'));
+  push(textOp(fmt2(unit.areaSqm), 245.67, 160.32, false, 'k', 'end'));
+  push(textOp(fmt2(offer.price), 297.52, 160.32, false, 'k', 'end'));
+  push(textOp(fmt2(offer.titleDeedFee), 355.87, 160.32, false, 'k', 'end'));
+  push(textOp(fmt2(offer.oqood), 406.11, 160.32, false, 'k', 'end'));
+  push(textOp(fmt2(offer.totalPrice), 458.22, 160.32, false, 'k', 'end'));
   // summary box, right table
-  out.push(textSVG(fmt2(offer.downPayment), 355.86, 202.68, false, 'k', 'end'));
-  out.push(textSVG(fmt2(offer.titleDeedFee), 355.87, 221.04, false, 'k', 'end'));
-  out.push(textSVG(fmt2(offer.oqood), 355.88, 239.4, false, 'k', 'end'));
-  out.push(textSVG(fmt2(offer.downPayment + offer.titleDeedFee + offer.oqood), 355.81, 257.04, true, 'k', 'end'));
+  push(textOp(fmt2(offer.downPayment), 355.86, 202.68, false, 'k', 'end'));
+  push(textOp(fmt2(offer.titleDeedFee), 355.87, 221.04, false, 'k', 'end'));
+  push(textOp(fmt2(offer.oqood), 355.88, 239.4, false, 'k', 'end'));
+  push(textOp(fmt2(offer.downPayment + offer.titleDeedFee + offer.oqood), 355.81, 257.04, true, 'k', 'end'));
   // summary box, left table
-  out.push(textSVG(fmt2(offer.price), 245.7, 221.16, true, 'k', 'end'));
-  out.push(textSVG(fmt2(offer.downPayment), 245.7, 239.52, true, 'k', 'end'));
-  out.push(textSVG(String(offer.totalInstallments), 66.835, 256.92, false, 'k', 'middle'));
-  out.push(textSVG(fmt2(offer.paymentPlanTotal), 245.7, 257.04, true, 'k', 'end'));
+  push(textOp(fmt2(offer.price), 245.7, 221.16, true, 'k', 'end'));
+  push(textOp(fmt2(offer.downPayment), 245.7, 239.52, true, 'k', 'end'));
+  push(textOp(String(offer.totalInstallments), 66.835, 256.92, false, 'k', 'middle'));
+  push(textOp(fmt2(offer.paymentPlanTotal), 245.7, 257.04, true, 'k', 'end'));
   // schedule footer total
-  out.push(textSVG(fmt2(offer.paymentPlanTotal), 518.78, mapY(638.04, cuts), true, 'k', 'end'));
+  push(textOp(fmt2(offer.paymentPlanTotal), 518.78, mapY(638.04, cuts), true, 'k', 'end'));
 
   // 5. schedule rows
   let inst = 1;
@@ -285,39 +295,98 @@ function buildOfferBodyHTML(unit, plan, meta) {
     const base = ROW0_BASE + i * ROW_PITCH;
     const dBase = base + DATE_DY;
     if (i === 0) {
-      out.push(textSVG('1', COL.L_inst, base, false, 'k', 'middle'));
-      out.push(textSVG(date, COL.L_date, dBase, false, 'k', 'middle'));
-      out.push(textSVG('Deposit', COL.L_pct, base, false, 'k', 'middle'));
-      out.push(textSVG('-', COL.L_dash, base, false, 'k', 'start'));
+      push(textOp('1', COL.L_inst, base, false, 'k', 'middle'));
+      push(textOp(date, COL.L_date, dBase, false, 'k', 'middle'));
+      push(textOp('Deposit', COL.L_pct, base, false, 'k', 'middle'));
+      push(textOp('-', COL.L_dash, base, false, 'k', 'start'));
     } else {
       const lr = offer.leftRows[i - 1];
       if (lr.blank) {
-        out.push(textSVG('-', COL.L_dash, base, false, 'k', 'start'));
+        push(textOp('-', COL.L_dash, base, false, 'k', 'start'));
       } else {
         inst++;
         // the original sheet shows the 4% instalment of the 60/40 plan in red
         const red = plan === 'PP6040' && lr.dateLabel === '1/May/2028' ? 'r' : 'k';
-        out.push(textSVG(String(inst), COL.L_inst, base, false, 'k', 'middle'));
-        out.push(textSVG(lr.dateLabel, COL.L_date, dBase, false, red, 'middle'));
-        if (lr.pct) out.push(textSVG((lr.pct * 100).toFixed(2) + '%', COL.L_pct, base, false, red, 'middle'));
-        if (lr.amount) out.push(textSVG(fmt2(lr.amount), COL.L_amt, base, false, red, 'end'));
-        else out.push(textSVG('-', COL.L_dash, base, false, red, 'start'));
+        push(textOp(String(inst), COL.L_inst, base, false, 'k', 'middle'));
+        push(textOp(lr.dateLabel, COL.L_date, dBase, false, red, 'middle'));
+        if (lr.pct) push(textOp((lr.pct * 100).toFixed(2) + '%', COL.L_pct, base, false, red, 'middle'));
+        if (lr.amount) push(textOp(fmt2(lr.amount), COL.L_amt, base, false, red, 'end'));
+        else push(textOp('-', COL.L_dash, base, false, red, 'start'));
       }
     }
     if (hasRight && i < offer.rightRows.length) {
       const rr = offer.rightRows[i];
       const rInst = 1 + offer.leftRows.filter(r => !r.blank).length + 1 + i;
-      out.push(textSVG(String(rInst), COL.R_inst, base, false, 'k', 'middle'));
-      out.push(textSVG(rr.dateLabel, COL.R_date, dBase, false, 'k', 'middle'));
-      out.push(textSVG((rr.pct * 100).toFixed(2) + '%', COL.R_pct, base, false, 'k', 'middle'));
-      out.push(textSVG(fmt2(rr.amount), COL.R_amt, base, false, 'k', 'end'));
+      push(textOp(String(rInst), COL.R_inst, base, false, 'k', 'middle'));
+      push(textOp(rr.dateLabel, COL.R_date, dBase, false, 'k', 'middle'));
+      push(textOp((rr.pct * 100).toFixed(2) + '%', COL.R_pct, base, false, 'k', 'middle'));
+      push(textOp(fmt2(rr.amount), COL.R_amt, base, false, 'k', 'end'));
     }
   }
 
+  return { rects: rects, texts: texts };
+}
+
+function buildOfferBodyHTML(unit, plan, meta) {
+  const ops = buildOps(unit, plan, meta);
+  const out = [];
+  out.push(rectsSVG(ops.rects));
+  // logo (two slices, exactly as placed in the original)
+  out.push('<image x="25.44" y="14.4" width="214.08" height="24.6" preserveAspectRatio="none" href="' + LOGO_TOP + '"/>');
+  out.push('<image x="25.44" y="38.88" width="214.08" height="24.48" preserveAspectRatio="none" href="' + LOGO_BOTTOM + '"/>');
+  for (const t of ops.texts) out.push(textSVG(t));
   return '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" id="offerSheet" ' +
     'width="612pt" height="792pt" viewBox="0 0 612 792" font-size="' + FONT_PT + '">' +
     '<defs><clipPath id="nameclip"><rect x="143" y="70" width="181" height="40"/></clipPath></defs>' +
     out.join('') + '</svg>';
+}
+
+// ---------------------------------------------------------------------------
+// Direct PDF download (works on phones, where the browser print dialog does not).
+// Draws the very same rectangles / texts / logo slices as the SVG above straight
+// into a Letter-size PDF with jsPDF, using the PDF-standard Times fonts (metric
+// twins of Times New Roman, so they look identical on every device).
+// `JsPDF` is the jsPDF constructor (window.jspdf.jsPDF in the browser).
+// ---------------------------------------------------------------------------
+function hexToRgb(h) {
+  return [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+}
+
+function buildOfferPDF(JsPDF, unit, plan, meta) {
+  const ops = buildOps(unit, plan, meta);
+  const doc = new JsPDF({ unit: 'pt', format: [612, 792], orientation: 'portrait', compress: true });
+  doc.setProperties({ title: 'Sales Offer - Unit ' + unit.unitNo });
+
+  for (const r of ops.rects) {
+    const c = hexToRgb(r.fill);
+    doc.setFillColor(c[0], c[1], c[2]);
+    doc.rect(r.x, r.y, r.w, r.h, 'F');
+  }
+  doc.addImage(LOGO_TOP, 'JPEG', 25.44, 14.4, 214.08, 24.6);
+  doc.addImage(LOGO_BOTTOM, 'JPEG', 25.44, 38.88, 214.08, 24.48);
+
+  for (const t of ops.texts) {
+    const c = hexToRgb(TXT_COLOR[t.color]);
+    doc.setFont('times', t.bold ? 'bold' : 'normal');
+    doc.setFontSize(t.size);
+    doc.setTextColor(c[0], c[1], c[2]);
+    let str = t.s;
+    if (t.clip) {
+      // the client / agent cell is 181pt wide: cut the name off at the cell edge
+      const maxW = 179;
+      while (str.length > 1 && doc.getTextWidth(str) > maxW) str = str.slice(0, -1);
+    }
+    const opts = { baseline: 'alphabetic' };
+    if (t.anchor === 'middle') opts.align = 'center';
+    else if (t.anchor === 'end') opts.align = 'right';
+    doc.text(str, t.x, t.y, opts);
+  }
+  return doc;
+}
+
+function offerFileName(unit, plan) {
+  const label = plan === 'PP6040' ? '60-40' : '55-45';
+  return 'Solanki_One_Unit_' + String(unit.unitNo).replace(/[^A-Za-z0-9_-]/g, '') + '_' + label + '_Sales_Offer.pdf';
 }
 
 const OFFER_CSS = `
@@ -346,7 +415,7 @@ function buildStandaloneOfferHTML(unit, plan, meta) {
 </html>`;
 }
 
-const OfferTemplate = { computeOffer, buildStandaloneOfferHTML, buildOfferBodyHTML, OFFER_CSS, fmt, fmt2 };
+const OfferTemplate = { computeOffer, buildStandaloneOfferHTML, buildOfferBodyHTML, buildOfferPDF, offerFileName, OFFER_CSS, fmt, fmt2 };
 
 // UMD-ish export: usable both as a Node module (tests) and as a plain
 // browser <script> (site/offer-template.js is a copy of this same file).

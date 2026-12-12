@@ -40,6 +40,16 @@
   .btn-gen:hover { background: var(--navy-light); }
   .btn-gen:disabled { opacity: 0.5; cursor: default; }
 
+
+  /* Phones: the unit table scrolls sideways inside the page, and the Generate button
+     column stays pinned on the right so it is always visible and tappable. */
+  @media (max-width: 760px) {
+    table.units { display: block; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+    table.units thead th:last-child, table.units tbody td:last-child { position: sticky; right: 0; background: #fff; box-shadow: -6px 0 8px -6px rgba(0,0,0,0.18); }
+    table.units thead th:last-child { background: #F0F1F5; }
+    .btn-gen { padding: 10px 14px; font-size: 13px; }
+  }
+
   .overlay { display: none; position: fixed; inset: 0; background: rgba(20,24,38,0.55); z-index: 50; align-items: center; justify-content: center; }
   .overlay.open { display: flex; }
   .modal { background: #fff; border-radius: 14px; width: 420px; max-width: 92vw; padding: 26px 26px 22px; box-shadow: 0 20px 60px rgba(0,0,0,0.3); }
@@ -156,17 +166,13 @@
       <label>Client Name (optional)</label>
       <input type="text" id="clientName" placeholder="Leave blank if not yet known">
     </div>
-    <div class="field">
-      <label>Agent Name (optional)</label>
-      <input type="text" id="agentName" placeholder="Your name">
-    </div>
 
     <div class="field" style="margin-bottom:0;">
-      <p style="font-size:11.5px;color:var(--text-mute);margin:0 0 4px;">Opens your browser's print dialog — choose "Save as PDF" as the destination.</p>
+      <p style="font-size:11.5px;color:var(--text-mute);margin:0 0 4px;">Downloads the sales offer as a PDF to your device.</p>
     </div>
     <div class="modal-actions">
       <button class="btn-cancel" id="cancelBtn">Cancel</button>
-      <button class="btn-confirm" id="confirmBtn">Generate Offer (Print)</button>
+      <button class="btn-confirm" id="confirmBtn">Download Offer (PDF)</button>
     </div>
   </div>
 </div>
